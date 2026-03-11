@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Higgsfield × Claude</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { height: 100vh; display: flex; flex-direction: column; background: #0d1117; color: #e6edf3; font-family: 'Segoe UI', sans-serif; }
+  #header { padding: 14px 20px; background: #161b22; border-bottom: 1px solid #21262d; display: flex; align-items: center; justify-content: space-between; }
+  #header h1 { font-size: 18px; font-weight: 700; }
+  #header h1 span { color: #58a6ff; }
+  .tabs { display: flex; gap: 8px; }
+  .tab { padding: 5px 14px; border-radius: 20px; font-size: 13px; cursor: pointer; border: none; background: #21262d; color: #8b949e; }
+  .tab.active { background: #58a6ff; color: #fff; font-weight: 600; }
+  #content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  #settings { flex: 1; padding: 24px; max-width: 500px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 20px; }
+  #settings h2 { color: #58a6ff; }
+  .field label { display: block; font-size: 13px; color: #8b949e; margin-bottom: 6px; }
+  .field input { width: 100%; background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 10px 14px; color: #e6edf3; font-size: 14px; outline: none; }
+  .field small { display: block; font-size: 12px; color: #6e7681; margin-top: 4px; }
+  #save-btn { padding: 10px; background: #238636; border: none; border-radius: 10px; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; }
+  #gallery { flex: 1; overflow-y: auto; padding: 20px; }
+  #gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .gallery-item { background: #161b22; border-radius: 12px; overflow: hidden; border: 1px solid #21262d; }
+  .gallery-item img { width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+  .gallery-item-info { padding: 10px 12px; }
+  .gallery-item-info p { font-size: 12px; color: #8b949e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 6px; }
+  .gallery-item-info a { font-size: 12px; color: #58a6ff; text-decoration: none; }
+  #empty-gallery { text-align: center; color: #6e7681; margin-top: 60px; }
+  #chat { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  #messages { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { display: flex; }
+  .msg.user { justify-content: flex-end; }
+  .bubble { max-width: 75%; padding: 10px 16px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+  .msg.user .bubble { background: #1f6feb; border-radius: 18px 18px 4px 18px; }
+  .msg.assistant .bubble { background: #21262d; border-radius: 18px 18px 18px 4px; }
+  .bubble img { width: 100%; margin-top: 10px; border-radius: 8px; }
+  #typing { display: none; padding: 0 20px 8px; color: #58a6ff; font-size: 22px; letter-spacing: 4px; }
+  #examples { padding: 8px 16px 4px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .example-btn { background: #21262d; border: 1px solid #30363d; color: #8b949e; padding: 4px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; }
+  #input-area { padding: 10px 16px 14px; display: flex; gap: 10px; }
+  #input-area input { flex: 1; background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 11px 16px; color: #e6edf3; font-size: 14px; outline: none; }
+  #send-btn { padding: 11px 20px; background: #1f6feb; border: none; border-radius: 12px; color: #fff; font-weight: 700; font-size: 16px; cursor: pointer; }
+  #send-btn:disabled { background: #21262d; cursor: default; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <h1>⚡ Higgsfield <span>×</span> Claude</h1>
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('chat')">💬 Chat</button>
+    <button class="tab" onclick="showTab('settings')">⚙️ Keys</button>
+    <button class="tab" onclick="showTab('gallery')" id="tab-gallery">🖼 Galerie (0)</button>
+  </div>
+</div>
+
+<div id="content">
+
+  <div id="settings" class="hidden">
+    <h2>API Keys</h2>
+    <div class="field">
+      <label>Claude API Key *</label>
+      <input type="password" id="claude-key" placeholder="sk-ant-...">
+      <small>Pflichtfeld – hol ihn auf console.anthropic.com</small>
+    </div>
+    <div class="field">
+      <label>Higgsfield API Key (optional)</label>
+      <input type="password" id="hf-key" placeholder="Von cloud.higgsfield.ai">
+      <small>Für echte Bildgenerierung</small>
+    </div>
+    <button id="save-btn" onclick="showTab('chat')">Speichern & zum Chat →</button>
+  </div>
+
+  <div id="gallery" class="hidden">
+    <div id="empty-gallery">Noch keine Bilder generiert</div>
+    <div id="gallery-grid"></div>
+  </div>
+
+  <div id="chat">
+    <div id="messages">
+      <div class="msg assistant">
+        <div class="bubble">Willkommen! 👋 Beschreib auf Deutsch, was du generieren möchtest – ich übersetze und optimiere alles für Higgsfield. ✨<br><br>Trag zuerst deinen Claude API Key unter <strong>⚙️ Keys</strong> ein.</div>
+      </div>
+    </div>
+    <div id="typing">···</div>
+    <div id="examples">
+      <button class="example-btn" onclick="useExample(this)">Cyberpunk-Stadt bei Nacht</button>
+      <button class="example-btn" onclick="useExample(this)">Polarfuchs im Schnee</button>
+      <button class="example-btn" onclick="useExample(this)">Abstrakte goldene Galaxie</button>
+    </div>
+    <div id="input-area">
+      <input type="text" id="user-input" placeholder="Beschreib dein Bild auf Deutsch…" onkeydown="if(event.key==='Enter') send()">
+      <button id="send-btn" onclick="send()">→</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const SYSTEM_PROMPT = `Du bist ein kreativer Assistent, der Nutzereingaben in Higgsfield-API-Parameter übersetzt.
+Antworte NUR mit einem JSON-Objekt, ohne Markdown oder Text davor/danach:
+{
+  "model": "bytedance/seedream/v4/text-to-image",
+  "arguments": {
+    "prompt": "<sehr detaillierter englischer Prompt>",
+    "resolution": "2K",
+    "aspect_ratio": "16:9",
+    "camera_fixed": false
+  },
+  "explanation": "<kurze deutsche Erklärung>"
+}
+Übersetze immer ins Englische und ergänze Stil, Licht und Atmosphäre.`;
+
+let chatHistory = [];
+let galleryCount = 0;
+let loading = false;
+
+function showTab(name) {
+  ['chat','settings','gallery'].forEach(t => document.getElementById(t).classList.toggle('hidden', t !== name));
+  document.querySelectorAll('.tab').forEach((btn, i) => btn.classList.toggle('active', ['chat','settings','gallery'][i] === name));
+}
+
+function addMessage(role, text, imgUrl) {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.innerHTML = `<div class="bubble">${text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\n/g,'<br>')}${imgUrl ? `<img src="${imgUrl}" alt="Bild">` : ''}</div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  chatHistory.push({ role, content: text });
+}
+
+function setTyping(on) {
+  document.getElementById('typing').style.display = on ? 'block' : 'none';
+}
+
+function useExample(btn) { document.getElementById('user-input').value = btn.textContent; }
+
+async function send() {
+  if (loading) return;
+  const claudeKey = document.getElementById('claude-key').value.trim();
+  const hfKey = document.getElementById('hf-key').value.trim();
+  const inputEl = document.getElementById('user-input');
+  const text = inputEl.value.trim();
+  if (!text) return;
+  if (!claudeKey) { showTab('settings'); return; }
+
+  inputEl.value = '';
+  addMessage('user', text);
+  loading = true;
+  document.getElementById('send-btn').disabled = true;
+  setTyping(true);
+
+  try {
+    // Claude über lokalen Proxy aufrufen
+    const res = await fetch('/api/claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': claudeKey },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: SYSTEM_PROMPT,
+        messages: [...chatHistory.slice(-10), { role: 'user', content: text }]
+      })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+
+    let parsed;
+    try { parsed = JSON.parse(data.content[0].text.replace(/```json|```/g,'').trim()); }
+    catch { setTyping(false); addMessage('assistant', data.content[0].text); loading = false; document.getElementById('send-btn').disabled = false; return; }
+
+    setTyping(false);
+    addMessage('assistant', `✨ ${parsed.explanation}\n\n📝 "${parsed.arguments?.prompt}"`);
+
+    if (hfKey) {
+      setTyping(true);
+      try {
+        const r = await fetch('/api/higgsfield?action=run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${hfKey}` },
+          body: JSON.stringify({ model: parsed.model, arguments: parsed.arguments })
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const { request_id } = await r.json();
+
+        for (let i = 0; i < 40; i++) {
+          await new Promise(r => setTimeout(r, 4000));
+          const p = await fetch(`/api/higgsfield?action=status&request_id=${request_id}`, {
+            headers: { 'Authorization': `Bearer ${hfKey}` }
+          });
+          const pd = await p.json();
+          if (pd.status === 'completed') {
+            const url = pd?.images?.[0]?.url || pd?.outputs?.[0];
+            setTyping(false);
+            // Galerie aktualisieren
+            galleryCount++;
+            document.getElementById('tab-gallery').textContent = `🖼 Galerie (${galleryCount})`;
+            document.getElementById('empty-gallery').style.display = 'none';
+            const item = document.createElement('div');
+            item.className = 'gallery-item';
+            item.innerHTML = `<img src="${url}"><div class="gallery-item-info"><p>${parsed.arguments.prompt}</p><a href="${url}" target="_blank">Öffnen ↗</a></div>`;
+            document.getElementById('gallery-grid').prepend(item);
+            addMessage('assistant', '✅ Bild fertig! Schau in die Galerie.', url);
+            loading = false; document.getElementById('send-btn').disabled = false; return;
+          }
+          if (pd.status === 'failed') throw new Error('Generierung fehlgeschlagen');
+        }
+        throw new Error('Timeout');
+      } catch(e) { setTyping(false); addMessage('assistant', `❌ Higgsfield: ${e.message}`); }
+    } else {
+      addMessage('assistant', '💡 Kein Higgsfield Key → Parameter generiert, aber nicht ausgeführt.');
+    }
+  } catch(e) { setTyping(false); addMessage('assistant', `❌ Fehler: ${e.message}`); }
+
+  loading = false;
+  document.getElementById('send-btn').disabled = false;
+}
+</script>
+</body>
+</html>
